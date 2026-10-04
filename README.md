@@ -17,7 +17,13 @@ A Tampermonkey userscript that keeps track of games owned in your **Epic Games S
   - GOG library queries are automatically sorted by purchase date (`date_purchased`) to ensure newly claimed or purchased titles are captured immediately.
 - **Visual Ownership Markers on SteamGifts**:
   - Injects `EPIC` and `GOG` badges directly onto giveaway image thumbnails.
-  - Hovering over a badge displays the exact owned game title in your library.
+  - Hovering over a badge displays the exact owned game title and detected edition(s) in your library.
+- **Edition Detection & Detailed Marker Tooltips**:
+  - Automatically detects owned editions and versions (*Game of the Year*, *Complete Edition*, *Director's Cut*, *Definitive Edition*, *Deluxe Edition*, *Remastered*, *VR Edition*, etc.) and highlights them in badge tooltips.
+- **Special Characters & Separator Normalization**:
+  - Properly normalizes symbols, trademark characters (`®`, `™`, `©`), and word separators (`_`, `/`, `\`, `|`, `-`). Fixes cross-store title variations (e.g., `Watch_Dogs® 2` vs `Watch Dogs 2`) with two-tier fallback matching (exact + collapsed whitespace).
+- **Multi-Edition Ownership Support**:
+  - Automatically detects, stores, and groups multiple owned editions of a title from your Epic or GOG library so you can see all versions you own at a glance.
 - **SteamGifts Ownership Dashboard**:
   - A persistent, sleek launcher button (`EPIC / GOG`) at the bottom-left of SteamGifts pages.
   - Popup dashboard shows live status (`✓ Loaded`, `Needs updating`, `Not synced`), title counts, last purchase date/title, and last sync timestamp for both stores.
@@ -81,3 +87,4 @@ Theodoros OhYeah (enigma9q), ChatGPT & Antigravity (Google DeepMind)
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+

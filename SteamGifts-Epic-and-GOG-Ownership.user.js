@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SteamGifts - Epic & GOG Ownership Markers
 // @namespace    https://github.com/enigma9q
-// @version      2.6.1
+// @version      2.7.0
 // @description  Shows Epic and GOG ownership markers on SteamGifts giveaways and provides Epic/GOG library synchronization.
 // @author       Theodoros OhYeah (enigma9q), ChatGPT & Antigravity (Google DeepMind)
 // @updateURL    https://raw.githubusercontent.com/enigma9q/SteamGifts---Epic-and-GoG-ownership/main/SteamGifts-Epic-and-GOG-Ownership.user.js
@@ -121,31 +121,82 @@
             .replace(/[™®©]/g, '')
             .replace(/&/g, ' and ')
             .replace(/[’']/g, '')
-            .replace(/[:\-–—]/g, ' ')
+            .replace(/[:\-–—_/\\|]/g, ' ')
             .replace(/[^\p{L}\p{N}\s]/gu, '')
             .replace(/\s+/g, ' ')
             .trim();
     }
 
+    function normalizeCollapsed(title) {
+        return normalizeTitle(title).replace(/\s+/g, '');
+    }
+
     function removePurchasePrefix(title) {
         return title
-            .replace(/^purchased\s+/i, '')
-            .replace(/^purchase\s+/i, '')
+            .replace(/^purchased[:\-–—\s]+/i, '')
+            .replace(/^purchase[:\-–—\s]+/i, '')
             .trim();
     }
 
     function removeEditionSuffix(title) {
         let result = title;
         const suffixes = [
-            ' game of the year edition', ' game of the year', ' goty edition', ' goty',
-            ' complete edition', ' complete', ' ultimate edition', ' ultimate',
-            ' deluxe edition', ' deluxe', ' definitive edition', ' definitive',
-            ' enhanced edition', ' enhanced', ' legendary edition', ' legendary',
-            ' gold edition', ' gold', ' platinum edition', ' platinum',
-            ' premium edition', ' premium', ' founders edition', ' founders',
-            ' standard edition', ' standard', ' anniversary edition', ' anniversary',
-            ' special edition', ' special'
+            ' game of the year edition',
+            ' game of the year',
+            ' goty edition',
+            ' goty',
+            ' game of the yorha edition',
+            ' complete edition',
+            ' complete collection',
+            ' complete',
+            ' ultimate edition',
+            ' ultimate',
+            ' digital deluxe edition',
+            ' digital deluxe',
+            ' deluxe edition',
+            ' deluxe',
+            ' definitive edition',
+            ' definitive experience',
+            ' definitive',
+            ' enhanced edition',
+            ' enhanced',
+            ' legendary edition',
+            ' legendary',
+            ' gold edition',
+            ' gold',
+            ' platinum edition',
+            ' platinum',
+            ' diamond edition',
+            ' premium edition',
+            ' premium',
+            ' founders edition',
+            ' founders',
+            ' standard edition',
+            ' standard',
+            ' anniversary edition',
+            ' anniversary',
+            ' special edition',
+            ' special',
+            ' collectors edition',
+            ' collector edition',
+            ' collectors',
+            ' directors cut',
+            ' director cut',
+            ' final cut',
+            ' royal edition',
+            ' imperial edition',
+            ' legacy edition',
+            ' master collection',
+            ' remastered',
+            ' remaster',
+            ' year one edition',
+            ' year 1 edition',
+            ' day one edition',
+            ' launch edition',
+            ' vr edition',
+            ' vr'
         ];
+
         let changed = true;
         while (changed) {
             changed = false;
@@ -157,6 +208,13 @@
                 }
             }
         }
+
+        // Generic "<Word> edition" removal if title has at least one other word remaining
+        const genericEditionMatch = result.match(/^(.*\b[a-z0-9]+)\s+([a-z0-9]+)\s+edition$/i);
+        if (genericEditionMatch && genericEditionMatch[1].trim().length > 1) {
+            result = genericEditionMatch[1].trim();
+        }
+
         return result;
     }
 
@@ -165,6 +223,97 @@
         result = removePurchasePrefix(result);
         result = removeEditionSuffix(result);
         return result;
+    }
+
+    function detectEditionName(originalTitle, baseComparisonTitle) {
+        if (!originalTitle) return null;
+        const norm = normalizeTitle(originalTitle);
+
+        const editionPatterns = [
+            { pattern: /\bgame\s+of\s+the\s+year(\s+edition)?\b|\bgoty(\s+edition)?\b/i, name: 'Game of the Year Edition' },
+            { pattern: /\bgame\s+of\s+the\s+yorha(\s+edition)?\b/i, name: 'Game of the YoRHa Edition' },
+            { pattern: /\bcomplete\s+edition\b|\bcomplete\s+collection\b/i, name: 'Complete Edition' },
+            { pattern: /\bultimate\s+edition\b/i, name: 'Ultimate Edition' },
+            { pattern: /\bdigital\s+deluxe(\s+edition)?\b/i, name: 'Digital Deluxe Edition' },
+            { pattern: /\bdeluxe\s+edition\b/i, name: 'Deluxe Edition' },
+            { pattern: /\bdefinitive\s+edition\b|\bdefinitive\s+experience\b/i, name: 'Definitive Edition' },
+            { pattern: /\benhanced\s+edition\b/i, name: 'Enhanced Edition' },
+            { pattern: /\bdirector['’]?s\s+cut\b/i, name: "Director's Cut" },
+            { pattern: /\bfinal\s+cut\b/i, name: 'Final Cut' },
+            { pattern: /\bcollector['’]?s\s+edition\b/i, name: "Collector's Edition" },
+            { pattern: /\blegendary\s+edition\b/i, name: 'Legendary Edition' },
+            { pattern: /\bgold\s+edition\b/i, name: 'Gold Edition' },
+            { pattern: /\bplatinum\s+edition\b/i, name: 'Platinum Edition' },
+            { pattern: /\bpremium\s+edition\b/i, name: 'Premium Edition' },
+            { pattern: /\banniversary\s+edition\b/i, name: 'Anniversary Edition' },
+            { pattern: /\bspecial\s+edition\b/i, name: 'Special Edition' },
+            { pattern: /\broyal\s+edition\b/i, name: 'Royal Edition' },
+            { pattern: /\bimperial\s+edition\b/i, name: 'Imperial Edition' },
+            { pattern: /\bstandard\s+edition\b/i, name: 'Standard Edition' },
+            { pattern: /\bfounders\s+edition\b/i, name: 'Founders Edition' },
+            { pattern: /\bremastered\b|\bremaster\b/i, name: 'Remastered' },
+            { pattern: /\bvr\s+edition\b|\b\(vr\)\b/i, name: 'VR Edition' }
+        ];
+
+        for (const ep of editionPatterns) {
+            if (ep.pattern.test(originalTitle) || ep.pattern.test(norm)) {
+                return ep.name;
+            }
+        }
+
+        const genericMatch = originalTitle.match(/\b([A-Za-z0-9]+)\s+Edition\b/i);
+        if (genericMatch) {
+            const word = genericMatch[1];
+            return `${word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()} Edition`;
+        }
+
+        if (baseComparisonTitle && getComparisonTitle(originalTitle) === baseComparisonTitle) {
+            return null;
+        }
+
+        return null;
+    }
+
+    function findLibraryMatches(library, targetComparisonTitle) {
+        if (!Array.isArray(library) || library.length === 0 || !targetComparisonTitle) {
+            return [];
+        }
+
+        const targetNorm = targetComparisonTitle;
+        const targetCollapsed = targetNorm.replace(/\s+/g, '');
+        const matches = [];
+        const seenOriginals = new Set();
+
+        for (const entry of library) {
+            const original =
+                typeof entry === 'string'
+                    ? entry
+                    : (entry.original || entry.normalized || '');
+
+            if (!original || seenOriginals.has(original)) continue;
+
+            const entryNorm = getComparisonTitle(original);
+            const entryCollapsed = entryNorm.replace(/\s+/g, '');
+
+            let matchType = null;
+            if (entryNorm === targetNorm) {
+                matchType = 'exact';
+            } else if (targetCollapsed && entryCollapsed === targetCollapsed) {
+                matchType = 'collapsed';
+            }
+
+            if (matchType) {
+                seenOriginals.add(original);
+                const edition = detectEditionName(original, targetNorm);
+                matches.push({
+                    original: original,
+                    edition: edition,
+                    matchType: matchType
+                });
+            }
+        }
+
+        return matches;
     }
 
     function normalizeTimestamp(time) {
@@ -232,40 +381,50 @@
 
     function mergeLibraries(existingLib, newItems) {
         const map = new Map();
+        function addItem(item) {
+            if (!item) return;
+            const original = typeof item === 'string' ? item : (item.original || item.normalized || '');
+            if (!original) return;
+            const key = original.trim().toLowerCase();
+            const normalized = typeof item === 'object' && item.normalized ? item.normalized : getComparisonTitle(original);
+            if (!map.has(key)) {
+                map.set(key, { normalized, original: typeof item === 'string' ? item : (item.original || original) });
+            }
+        }
         if (Array.isArray(existingLib)) {
             for (const item of existingLib) {
-                if (item && item.normalized) {
-                    map.set(item.normalized, item.original || item.normalized);
-                } else if (typeof item === 'string') {
-                    const norm = getComparisonTitle(item);
-                    if (norm) map.set(norm, item);
-                }
+                addItem(item);
             }
         }
         if (Array.isArray(newItems)) {
             for (const item of newItems) {
-                if (item && item.normalized) {
-                    map.set(item.normalized, item.original || item.normalized);
-                } else if (typeof item === 'string') {
-                    const norm = getComparisonTitle(item);
-                    if (norm) map.set(norm, item);
-                }
+                addItem(item);
             }
         }
-        return Array.from(map.entries()).map(([normalized, original]) => ({ normalized, original }));
+        return Array.from(map.values());
+    }
+
+    function findEpicOwnedMatches(comparisonTitle) {
+        return findLibraryMatches(getEpicLibrary(), comparisonTitle);
+    }
+
+    function findEpicOwnedTitle(normalizedTitle) {
+        const matches = findEpicOwnedMatches(normalizedTitle);
+        return matches.length > 0 ? matches[0].original : null;
+    }
+
+    function findGogOwnedMatches(comparisonTitle) {
+        return findLibraryMatches(getGogLibrary(), comparisonTitle);
+    }
+
+    function findGogOwnedTitle(normalizedTitle) {
+        const matches = findGogOwnedMatches(normalizedTitle);
+        return matches.length > 0 ? matches[0].original : null;
     }
 
     function findOwnedTitle(library, normalizedTitle) {
-        if (!Array.isArray(library)) return null;
-        for (const entry of library) {
-            const comparison = typeof entry === 'string'
-                ? getComparisonTitle(entry)
-                : entry.normalized;
-            if (comparison === normalizedTitle) {
-                return typeof entry === 'string' ? entry : entry.original;
-            }
-        }
-        return null;
+        const matches = findLibraryMatches(library, normalizedTitle);
+        return matches.length > 0 ? matches[0].original : null;
     }
 
     // Helper for requests with native fetch fallback
@@ -385,11 +544,12 @@
         if (isFullSync) {
             const unique = new Map();
             games.forEach(game => {
-                if (!unique.has(game.normalized)) {
-                    unique.set(game.normalized, game.original);
+                const key = game.original.trim().toLowerCase();
+                if (!unique.has(key)) {
+                    unique.set(key, game);
                 }
             });
-            library = Array.from(unique.entries()).map(([normalized, original]) => ({ normalized, original }));
+            library = Array.from(unique.values());
         } else {
             library = mergeLibraries(getEpicLibrary(), games);
         }
@@ -486,11 +646,12 @@
         }
         const unique = new Map();
         for (const game of library) {
-            if (!unique.has(game.normalized)) {
-                unique.set(game.normalized, game.original);
+            const key = game.original.trim().toLowerCase();
+            if (!unique.has(key)) {
+                unique.set(key, game);
             }
         }
-        return Array.from(unique.entries()).map(([normalized, original]) => ({ normalized, original }));
+        return Array.from(unique.values());
     }
 
     async function syncGogLibrary(isFullSync = false, updateProgress = () => {}) {
@@ -985,7 +1146,7 @@
             .sg-link-button.refresh { background: #343a40; }
             .sg-link-button:hover { filter: brightness(1.12); }
             .sg-ownership-markers { position: absolute; left: 5px; bottom: 5px; z-index: 999; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; pointer-events: none; }
-            .sg-ownership-marker { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 21px; padding: 0 6px; box-sizing: border-box; border-radius: 4px; color: #fff; font: 800 10px Arial, Helvetica, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.8); box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+            .sg-ownership-marker { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 21px; padding: 0 6px; box-sizing: border-box; border-radius: 4px; color: #fff; font: 800 10px Arial, Helvetica, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.8); box-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: auto; cursor: default; }
             .sg-ownership-marker.epic { background: rgba(22,133,220,.95); }
             .sg-ownership-marker.gog { background: rgba(112,69,214,.95); }
         `;
@@ -1098,47 +1259,60 @@
         const giveaways = [];
         const seen = new Set();
         document.querySelectorAll('a[href*="/giveaway/"]').forEach(link => {
-            const giveaway = link.closest('.giveaway__row-inner-wrap') || link.closest('.giveaway__row-outer-wrap') || link.closest('.giveaway__row');
+            const giveaway = link.closest('.giveaway__row-inner-wrap') || link.closest('.giveaway__row-outer-wrap') || link.closest('.giveaway__row') || link.closest('.featured__inner-wrap');
             if (!giveaway || seen.has(giveaway)) return;
             seen.add(giveaway);
             giveaways.push(giveaway);
         });
+        const featured = document.querySelector('.featured__inner-wrap');
+        if (featured && !seen.has(featured)) {
+            seen.add(featured);
+            giveaways.push(featured);
+        }
         return giveaways;
     }
 
     function getGiveawayTitle(giveaway) {
-        const element = giveaway.querySelector('.giveaway__heading__name') || giveaway.querySelector('.giveaway__heading a');
+        const element = giveaway.querySelector('.giveaway__heading__name') || giveaway.querySelector('.giveaway__heading a') || giveaway.querySelector('.featured__heading__medium') || giveaway.querySelector('.featured__heading a');
         return element ? element.textContent.replace(/\s+/g, ' ').trim() : '';
     }
 
     function getGiveawayImage(giveaway) {
-        const imageContainer = giveaway.querySelector('.giveaway__column--image') || giveaway.querySelector('.giveaway__column__image') || giveaway.querySelector('.giveaway_image') || giveaway.querySelector('.giveaway_image_thumbnail');
+        const imageContainer = giveaway.querySelector('.giveaway__column--image') || giveaway.querySelector('.giveaway__column__image') || giveaway.querySelector('.giveaway_image') || giveaway.querySelector('.giveaway_image_thumbnail') || giveaway.querySelector('.global__image-outer-wrap--game-medium') || giveaway.querySelector('.global__image-outer-wrap--game-large');
         if (!imageContainer) return null;
         const image = imageContainer.querySelector('img');
         return { image: image || imageContainer, container: imageContainer };
     }
 
-    function addMarkers(giveaway, imageData, epicOwned, gogOwned) {
+    function addMarkers(giveaway, imageData, epicMatches, gogMatches) {
         const existing = giveaway.querySelector('.sg-ownership-markers');
         if (existing) existing.remove();
-        if (!epicOwned && !gogOwned) return;
+
+        const epicList = Array.isArray(epicMatches) ? epicMatches : (epicMatches ? [{ original: epicMatches }] : []);
+        const gogList = Array.isArray(gogMatches) ? gogMatches : (gogMatches ? [{ original: gogMatches }] : []);
+
+        if (epicList.length === 0 && gogList.length === 0) return;
         if (!imageData || !imageData.container) return;
         const container = imageData.container;
         if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+
         const markers = document.createElement('div');
         markers.className = 'sg-ownership-markers';
-        if (epicOwned) {
+
+        if (epicList.length > 0) {
             const marker = document.createElement('span');
             marker.className = 'sg-ownership-marker epic';
             marker.textContent = 'EPIC';
-            marker.title = `Owned on Epic: ${epicOwned}`;
+            const epicDesc = epicList.map(m => m.original + (m.edition ? ` [${m.edition}]` : '')).join(', ');
+            marker.title = `Owned on Epic: ${epicDesc}`;
             markers.appendChild(marker);
         }
-        if (gogOwned) {
+        if (gogList.length > 0) {
             const marker = document.createElement('span');
             marker.className = 'sg-ownership-marker gog';
             marker.textContent = 'GOG';
-            marker.title = `Owned on GOG: ${gogOwned}`;
+            const gogDesc = gogList.map(m => m.original + (m.edition ? ` [${m.edition}]` : '')).join(', ');
+            marker.title = `Owned on GOG: ${gogDesc}`;
             markers.appendChild(marker);
         }
         container.appendChild(markers);
@@ -1155,9 +1329,9 @@
             const imageData = getGiveawayImage(giveaway);
             if (!imageData) continue;
             const normalized = getComparisonTitle(title);
-            const epicOwned = findOwnedTitle(epicLibrary, normalized);
-            const gogOwned = findOwnedTitle(gogLibrary, normalized);
-            addMarkers(giveaway, imageData, epicOwned, gogOwned);
+            const epicMatches = findEpicOwnedMatches(normalized);
+            const gogMatches = findGogOwnedMatches(normalized);
+            addMarkers(giveaway, imageData, epicMatches, gogMatches);
         }
     }
 
