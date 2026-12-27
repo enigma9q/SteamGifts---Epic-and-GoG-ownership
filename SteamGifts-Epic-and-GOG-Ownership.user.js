@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SteamGifts - Epic & GOG Ownership Markers
 // @namespace    https://github.com/enigma9q
-// @version      2.7.0
+// @version      2.7.1
 // @description  Shows Epic and GOG ownership markers on SteamGifts giveaways and provides Epic/GOG library synchronization.
 // @author       Theodoros OhYeah (enigma9q), ChatGPT & Antigravity (Google DeepMind)
 // @updateURL    https://raw.githubusercontent.com/enigma9q/SteamGifts---Epic-and-GoG-ownership/main/SteamGifts-Epic-and-GOG-Ownership.user.js
@@ -17,6 +17,7 @@
 // @grant        GM_deleteValue
 // @grant        GM_listValues
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @connect      accounts.epicgames.com
@@ -42,6 +43,8 @@
 
     const EPIC_TRANSACTIONS_URL = 'https://accounts.epicgames.com/account/transactions/purchases';
     const GOG_LIBRARY_URL = 'https://www.gog.com/account';
+    const COMPANION_SCRIPT_URL = 'https://github.com/enigma9q/Epic-and-GOG-Ownership-Checker-for-Steam';
+    const MERGE_NOTICE_DISMISSED_KEY = 'steamgifts_mergeNoticeDismissed_2_7_1';
 
     const EPIC_API_URL = 'https://accounts.epicgames.com/account/v2/payment/ajaxGetOrderHistory';
     const GOG_API_URL = 'https://embed.gog.com/account/getFilteredProducts';
@@ -1114,6 +1117,16 @@
         }, 500);
     }
 
+    // Open a fixed destination through the userscript manager, not a page link
+    // that SteamGifts can rewrite into a tracking redirect.
+    function openDirectTab(url) {
+        if (typeof GM_openInTab === 'function') {
+            GM_openInTab(url, { active: true, insert: true, setParent: true });
+        } else {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+    }
+
     function injectSteamGiftsCSS() {
         if (document.getElementById('steamgifts-ownership-css')) return;
         const style = document.createElement('style');
@@ -1124,7 +1137,7 @@
             .sg-launcher-epic { color: #4da9ed; }
             .sg-launcher-separator { margin: 0 3px; color: #777; }
             .sg-launcher-gog { color: #9a73e8; }
-            #steamgifts-ownership-panel { position: fixed; left: 8px; bottom: 55px; width: 300px; z-index: 999999; box-sizing: border-box; padding: 14px; background: rgba(18,21,24,.98); color: #e8e8e8; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; box-shadow: 0 6px 25px rgba(0,0,0,.55); font: 12px Arial, Helvetica, sans-serif; }
+            #steamgifts-ownership-panel { position: fixed; left: 8px; bottom: 55px; width: 300px; max-width: calc(100vw - 16px); max-height: calc(100vh - 65px); overflow-y: auto; z-index: 999999; box-sizing: border-box; padding: 14px; background: rgba(18,21,24,.98); color: #e8e8e8; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; box-shadow: 0 6px 25px rgba(0,0,0,.55); font: 12px Arial, Helvetica, sans-serif; }
             #steamgifts-ownership-panel.sg-panel-hidden { display: none; }
             .sg-panel-header { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; }
             #sg-panel-close { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: #aaa; font-size: 21px; cursor: pointer; }
@@ -1144,6 +1157,13 @@
             .sg-link-button.epic { background: #147fd2; }
             .sg-link-button.gog { background: #7045d6; }
             .sg-link-button.refresh { background: #343a40; }
+            .sg-merge-info { padding: 9px; border: 1px solid #9a7734; border-radius: 5px; background: #302719; color: #fff3d4; line-height: 1.4; font-size: 11px; }
+            .sg-merge-info strong { display: block; color: #ffd27b; font-size: 12px; margin-bottom: 4px; }
+            .sg-link-button.sg-merge-link { background: #58451f; color: #fff3d4; }
+            #sg-merge-notice { position: fixed; left: 10px; bottom: 96px; z-index: 1000000; width: 290px; max-width: calc(100vw - 20px); box-sizing: border-box; background: #302719; color: #fff3d4; border: 1px solid #9a7734; border-radius: 7px; padding: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.5); font: 12px/1.4 Arial, Helvetica, sans-serif; }
+            #sg-merge-notice .sg-merge-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: #ffd27b; font-size: 13px; font-weight: 700; }
+            #sg-merge-notice-close { flex: 0 0 24px; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: #fff3d4; font-size: 21px; line-height: 1; cursor: pointer; }
+            #sg-merge-notice p { margin: 4px 0 8px; color: #fff3d4; }
             .sg-link-button:hover { filter: brightness(1.12); }
             .sg-ownership-markers { position: absolute; left: 5px; bottom: 5px; z-index: 999; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; pointer-events: none; }
             .sg-ownership-marker { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 21px; padding: 0 6px; box-sizing: border-box; border-radius: 4px; color: #fff; font: 800 10px Arial, Helvetica, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.8); box-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: auto; cursor: default; }
@@ -1166,6 +1186,12 @@
         panel.innerHTML = `
             <div class="sg-panel-header"><span>Epic / GOG Ownership</span><button id="sg-panel-close" type="button">×</button></div>
             <div class="sg-divider"></div>
+            <div class="sg-merge-info">
+                <strong>Upcoming script merge</strong>
+                We are planning to merge this script with the Epic and GOG Ownership Checker for Steam. For now, both scripts remain separate and continue to work as usual.
+                <button id="sg-companion-script" class="sg-link-button sg-merge-link" type="button">View Steam Ownership Checker on GitHub ↗</button>
+            </div>
+            <div class="sg-divider"></div>
             <div class="sg-store">
                 <div class="sg-store-header"><span>Epic Games Store</span><span class="sg-badge epic">EPIC</span></div>
                 <div id="sg-epic-status" class="sg-status">—</div>
@@ -1181,17 +1207,22 @@
                 <div id="sg-gog-count" class="sg-count">—</div>
                 <div id="sg-gog-purchase" class="sg-purchase-info">—</div>
                 <div id="sg-gog-time" class="sg-time">—</div>
-                <a class="sg-link-button gog" href="${GOG_LIBRARY_URL}" target="_blank" rel="noopener noreferrer">Open GOG Sync Page</a>
+                <button id="sg-open-gog-sync" class="sg-link-button gog" type="button">Open GOG Sync Page</button>
             </div>
             <div class="sg-divider"></div>
             <button id="sg-refresh-markers" type="button" class="sg-link-button refresh">Refresh Markers</button>
         `;
         document.body.appendChild(panel);
-        launcher.addEventListener('click', () => {
+        function openPanel() {
+            dismissMergeNotice();
             panel.classList.remove('sg-panel-hidden');
             launcher.classList.add('sg-launcher-hidden');
             updateSteamGiftsPanel();
-        });
+        }
+        launcher.addEventListener('click', openPanel);
+        panel.querySelector('#sg-open-gog-sync').addEventListener('click', () => openDirectTab(GOG_LIBRARY_URL));
+        panel.querySelector('#sg-companion-script').addEventListener('click', () => openDirectTab(COMPANION_SCRIPT_URL));
+        showMergeNotice(openPanel);
         document.getElementById('sg-panel-close').addEventListener('click', () => {
             panel.classList.add('sg-panel-hidden');
             launcher.classList.remove('sg-launcher-hidden');
@@ -1201,6 +1232,35 @@
             updateSteamGiftsPanel();
         });
         updateSteamGiftsPanel();
+    }
+
+    function dismissMergeNotice() {
+        const notice = document.getElementById('sg-merge-notice');
+        if (notice) {
+            notice.remove();
+            setStoredValue(MERGE_NOTICE_DISMISSED_KEY, true);
+        }
+    }
+
+    function showMergeNotice(openPanel) {
+        if (getStoredValue(MERGE_NOTICE_DISMISSED_KEY, false) === true ||
+            document.getElementById('sg-merge-notice')) return;
+
+        const notice = document.createElement('div');
+        notice.id = 'sg-merge-notice';
+        notice.setAttribute('role', 'region');
+        notice.setAttribute('aria-label', 'Upcoming script merge');
+        notice.innerHTML = `
+            <div class="sg-merge-heading">
+                <span>Upcoming script merge</span>
+                <button id="sg-merge-notice-close" type="button" aria-label="Dismiss announcement">×</button>
+            </div>
+            <p>The SteamGifts and Steam ownership checkers will be merged in a future update. No changes to how they work yet.</p>
+            <button id="sg-merge-notice-details" class="sg-link-button sg-merge-link" type="button">More information</button>
+        `;
+        notice.querySelector('#sg-merge-notice-close').addEventListener('click', dismissMergeNotice);
+        notice.querySelector('#sg-merge-notice-details').addEventListener('click', openPanel);
+        document.body.appendChild(notice);
     }
 
     function updateSteamGiftsPanel() {
