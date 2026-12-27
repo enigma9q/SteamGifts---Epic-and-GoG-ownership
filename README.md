@@ -1,5 +1,8 @@
 # SteamGifts — Epic & GOG Ownership
 
+> [!IMPORTANT]
+> **Script merge:** This standalone script has been integrated into the [Epic and GOG Ownership Checker for Steam](https://github.com/enigma9q/Epic-and-GOG-Ownership-Checker-for-Steam), starting with version 6.2.0. The unified script now supports SteamGifts and lets you choose which sites/pages it runs on. This standalone version remains available, but we recommend upgrading to the unified script and disabling this one to avoid duplicate markers. If your libraries were saved only in this standalone script, run a Full Sync for Epic and GOG in the unified script.
+
 A Tampermonkey userscript that keeps track of games owned in your **Epic Games Store** and **GOG** libraries and displays ownership markers directly on matching **SteamGifts** giveaways.
 
 ---
